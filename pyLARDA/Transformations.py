@@ -1142,7 +1142,15 @@ def plot_frequency_of_occurrence(data, legend=True, **kwargs):
 
     # create bins of x and y axes
     x_bins = np.linspace(x_lim[0], x_lim[1], n_bins)
-    y_bins = data['rg']
+    # Histogram bins are edges, but the measured ranges are gate centers.
+    ranges = np.asarray(data['rg'], dtype=float)
+    if n_rg == 1:
+        y_bins = ranges[0] + np.array([-0.5, 0.5])
+        if 'y_lim' not in kwargs:
+            y_lim = y_bins
+    else:
+        half_steps = np.diff(ranges) / 2
+        y_bins = np.r_[ranges[0] - half_steps[0], ranges[:-1] + half_steps, ranges[-1] + half_steps[-1]]
 
     # initialize array
     H = np.zeros((n_bins - 1, n_rg))
@@ -1161,11 +1169,11 @@ def plot_frequency_of_occurrence(data, legend=True, **kwargs):
     H = np.ma.masked_equal(H, 0.0)
 
     # create figure containing the frequency of occurrence of reflectivity over height and the sensitivity limit
-    cmap = copy(plt.get_cmap('viridis'))
-    cmap.set_under('white', 1.0)
+    cmap = plt.get_cmap('viridis').with_extremes(under='white')
 
     fig, ax = plt.subplots(1, figsize=(6, 6))
-    pcol = ax.pcolormesh(x_bins, y_bins, H.T, vmin=v_lim[0], vmax=v_lim[1], cmap=cmap, label='histogram')
+    pcol = ax.pcolormesh(x_bins, y_bins, H.T, shading='flat',
+                         vmin=v_lim[0], vmax=v_lim[1], cmap=cmap)
 
     cbar = fig.colorbar(pcol, use_gridspec=True, extend='min', extendrect=True, extendfrac=0.01, shrink=0.8,
                         format='%2d')
@@ -1189,7 +1197,7 @@ def plot_frequency_of_occurrence(data, legend=True, **kwargs):
         if 'z_converter' in kwargs and kwargs['z_converter'] != 'log':
             sens_lim = h.get_converter_array(kwargs['z_converter'])[0](sens_lim)
 
-        ax.plot(sens_lim, y_bins, linewidth=2.0, color='red', label='sensitivity limit')
+        ax.plot(sens_lim, ranges, linewidth=2.0, color='red', label='sensitivity limit')
 
     if 'range_offset' in kwargs and min(kwargs['range_offset']) <= max(y_lim):
         rg = kwargs['range_offset']
@@ -1198,9 +1206,10 @@ def plot_frequency_of_occurrence(data, legend=True, **kwargs):
 
     if 'title' in kwargs: ax.set_title(kwargs['title'])
 
-    plt.grid(b=True, which='major', color='black', linestyle='--', linewidth=0.5, alpha=0.5)
-    plt.grid(b=True, which='minor', color='gray', linestyle=':', linewidth=0.25, alpha=0.5)
-    if legend: plt.legend(loc='upper left')
+    ax.grid(True, which='major', color='black', linestyle='--', linewidth=0.5, alpha=0.5)
+    ax.grid(True, which='minor', color='gray', linestyle=':', linewidth=0.25, alpha=0.5)
+    if legend and ax.lines:
+        ax.legend(loc='upper left')
     fig.tight_layout()
 
     return fig, ax
